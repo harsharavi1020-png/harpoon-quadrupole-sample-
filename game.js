@@ -107,6 +107,10 @@
   // Animated cable snapping sparks & recoiling halves
   const snapEffects = [];
   const MAX_CABLE_DIST = 460;
+  // 3-second delayed shadow follower history
+  const SHADOW_DELAY = 3.0;
+  const playerHistory = [];
+  let shadowState = null;
 
   function triggerCableSnap(x1, y1, x2, y2, isNorth) {
     const mx = (x1 + x2) / 2;
@@ -322,6 +326,8 @@
     player.y = viewH * 0.56;
     player.angle = -Math.PI / 2;
     player.trail.length = 0;
+    playerHistory.length = 0;
+    shadowState = null;
 
     updateHUD();
     showOverlay(
@@ -594,6 +600,22 @@
     for (let i = player.trail.length - 1; i >= 0; i--) {
       player.trail[i].life -= dt;
       if (player.trail[i].life <= 0) player.trail.splice(i, 1);
+    }
+
+    // Record player path for the 3-second delayed shadow follower
+    playerHistory.push({
+      t: state.time,
+      x: player.x,
+      y: player.y,
+      tilt: player.tilt,
+      angle: player.angle,
+    });
+    const targetTime = state.time - SHADOW_DELAY;
+    while (playerHistory.length > 1 && playerHistory[1].t <= targetTime) {
+      playerHistory.shift();
+    }
+    if (playerHistory.length > 0 && playerHistory[0].t <= targetTime) {
+      shadowState = playerHistory[0];
     }
 
     // Recharge bar animation
@@ -1239,6 +1261,62 @@
     ctx.restore();
   }
 
+  function drawShadow() {
+    if (!shadowState) return;
+
+    const bob = Math.sin(state.time * 3.2 - 1.5) * 3;
+    const facingLeft = Math.cos(shadowState.angle) < 0;
+    const scarfWave = Math.sin(state.time * 6.5 - 1.5) * 6;
+    const scarfDir = facingLeft ? 1 : -1;
+
+    ctx.save();
+    ctx.translate(shadowState.x, shadowState.y + bob);
+    ctx.rotate(shadowState.tilt);
+    ctx.globalAlpha = 0.58;
+
+    // Mystical shadow aura
+    const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 38);
+    aura.addColorStop(0, "rgba(139, 92, 246, 0.36)");
+    aura.addColorStop(1, "rgba(15, 23, 42, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, 38, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Shadow scarf
+    ctx.fillStyle = "rgba(167, 139, 250, 0.7)";
+    ctx.beginPath();
+    ctx.moveTo(scarfDir * 4, -4);
+    ctx.quadraticCurveTo(scarfDir * 18, -6 + scarfWave * 0.6, scarfDir * 28, 2 + scarfWave);
+    ctx.quadraticCurveTo(scarfDir * 18, 8 + scarfWave * 0.5, scarfDir * 4, 4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Shadow silhouette body
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = "rgba(167, 139, 250, 0.65)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(-10, -2, 20, 19, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // Shadow helmet
+    ctx.beginPath();
+    ctx.arc(0, -10, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Faint glowing violet visor
+    const visorX = facingLeft ? -4 : 4;
+    ctx.fillStyle = "rgba(196, 181, 253, 0.85)";
+    ctx.beginPath();
+    ctx.roundRect(visorX - 5, -13.5, 10, 6.5, 3);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, viewW, viewH);
     drawSkyGradient();
@@ -1249,6 +1327,7 @@
     drawCloudDock();
     drawFloatingPlatforms();
     drawParticles();
+    drawShadow();
     drawPlayer();
   }
 
