@@ -104,6 +104,40 @@
   // Alternating quadrupole field cycle
   let fieldTimer = 0;
   let fieldPulse = 0;
+  // Animated cable snapping sparks & recoiling halves
+  const snapEffects = [];
+  const MAX_CABLE_DIST = 460;
+
+  function triggerCableSnap(x1, y1, x2, y2, isNorth) {
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2;
+    const color = isNorth ? "56, 189, 248" : "251, 113, 133";
+
+    const sparks = Array.from({ length: 14 }, () => {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 70 + Math.random() * 190;
+      return {
+        x: mx,
+        y: my,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        r: 2 + Math.random() * 2.5,
+      };
+    });
+
+    snapEffects.push({
+      x1,
+      y1,
+      x2,
+      y2,
+      mx,
+      my,
+      color,
+      life: 0.45,
+      maxLife: 0.45,
+      sparks,
+    });
+  }
   // Winding pathways for drifting ion particles
   let ionPathways = [];
   const ionStreamParticles = Array.from({ length: 30 }, (_, i) => ({
@@ -458,19 +492,36 @@
       player.vy += (fy / dist) * strength * dt;
     }
 
-    // Apply active winch tether force (N pulls in, S pushes out)
+    // Apply active winch tether force (N pulls in, S pushes out) & check snap distance
     if (activeWinchIndex >= 0 && winches[activeWinchIndex]) {
       const w = winches[activeWinchIndex];
       const wx = w.x - player.x;
       const wy = w.y - player.y;
       const dist = Math.hypot(wx, wy);
-      if (dist > 44) {
+      if (dist > MAX_CABLE_DIST) {
+        triggerCableSnap(player.x, player.y, w.x, w.y, w.polarity === "N");
+        activeWinchIndex = -1;
+        syncWinchButtons();
+      } else if (dist > 44) {
         const dir = w.polarity === "N" ? 1 : -1;
         const pull = 920 * dir;
         player.vx += (wx / dist) * pull * dt;
         player.vy += (wy / dist) * pull * dt;
       }
       state.charge = Math.max(0, state.charge - dt * 0.12);
+    }
+
+    // Update cable snap spark & recoil animations
+    for (let i = snapEffects.length - 1; i >= 0; i--) {
+      const s = snapEffects[i];
+      s.life -= dt;
+      for (const sp of s.sparks) {
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.vx *= 0.94;
+        sp.vy *= 0.94;
+      }
+      if (s.life <= 0) snapEffects.splice(i, 1);
     }
 
     player.x += player.vx * dt;
@@ -652,19 +703,73 @@
       ctx.fillText(pole.polarity, pole.x, pole.y + 0.5);
     }
 
-    // Draw active harpoon winch tether cable
+    // Draw animated harpoon winch tether cable with tension vibration
     if (activeWinchIndex >= 0 && winches[activeWinchIndex]) {
       const w = winches[activeWinchIndex];
       const isNorth = w.polarity === "N";
-      ctx.strokeStyle = isNorth ? "rgba(56, 189, 248, 0.85)" : "rgba(251, 113, 133, 0.85)";
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([8, 6]);
-      ctx.lineDashOffset = -state.time * (isNorth ? 48 : -48);
+      const dist = Math.hypot(w.x - player.x, w.y - player.y);
+      const tension = Math.min(1, dist / MAX_CABLE_DIST);
+      const nx = dist > 0.01 ? -(w.y - player.y) / dist : 0;
+      const ny = dist > 0.01 ? (w.x - player.x) / dist : 0;
+      const sway = Math.sin(state.time * (12 + tension * 18)) * (10 + tension * 14);
+      const cxMid = (player.x + w.x) / 2 + nx * sway;
+      const cyMid = (player.y + w.y) / 2 + ny * sway;
+
+      // Outer energy glow cable
+      ctx.strokeStyle =
+        tension > 0.8
+          ? `rgba(253, 224, 71, ${0.45 + Math.sin(state.time * 30) * 0.25})`
+          : isNorth
+          ? "rgba(56, 189, 248, 0.35)"
+          : "rgba(251, 113, 133, 0.35)";
+      ctx.lineWidth = 7;
       ctx.beginPath();
       ctx.moveTo(player.x, player.y);
-      ctx.lineTo(w.x, w.y);
+      ctx.quadraticCurveTo(cxMid, cyMid, w.x, w.y);
+      ctx.stroke();
+
+      // Core braided animated cable
+      ctx.strokeStyle =
+        tension > 0.8
+          ? "#fef08a"
+          : isNorth
+          ? "rgba(186, 230, 253, 0.92)"
+          : "rgba(254, 205, 211, 0.92)";
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([10, 6]);
+      ctx.lineDashOffset = -state.time * (isNorth ? 64 : -64);
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.y);
+      ctx.quadraticCurveTo(cxMid, cyMid, w.x, w.y);
       ctx.stroke();
       ctx.setLineDash([]);
+    }
+
+    // Draw snapping cable recoil & spark bursts
+    for (const s of snapEffects) {
+      const k = Math.max(0, s.life / s.maxLife);
+      const recoil = 1 - k;
+
+      const e1x = s.mx + (s.x1 - s.mx) * recoil * 0.92;
+      const e1y = s.my + (s.y1 - s.my) * recoil * 0.92;
+      const e2x = s.mx + (s.x2 - s.mx) * recoil * 0.92;
+      const e2y = s.my + (s.y2 - s.my) * recoil * 0.92;
+
+      ctx.strokeStyle = `rgba(${s.color}, ${k * 0.9})`;
+      ctx.lineWidth = 2.5 * k + 0.8;
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y1);
+      ctx.lineTo(e1x, e1y);
+      ctx.moveTo(s.x2, s.y2);
+      ctx.lineTo(e2x, e2y);
+      ctx.stroke();
+
+      for (const sp of s.sparks) {
+        ctx.fillStyle = `rgba(254, 240, 138, ${k})`;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r * k, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
