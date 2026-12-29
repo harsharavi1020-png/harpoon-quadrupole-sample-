@@ -322,6 +322,93 @@ kbd {
   transform: translateY(0);
 }
 
+.hidden {
+  display: none !important;
+}
+
+.menu-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btn-secondary {
+  padding: 0.72rem 1.2rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(15, 23, 42, 0.7);
+  color: var(--text);
+  font-size: 0.94rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.btn-secondary:hover {
+  border-color: var(--border-bright);
+  background: rgba(56, 189, 248, 0.16);
+  transform: translateY(-1px);
+}
+
+.btn-full {
+  width: 100%;
+}
+
+.selected-phase-note {
+  margin-top: 0.9rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.selected-phase-note strong {
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 1.15rem;
+}
+
+.level-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0.85rem 0.6rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(15, 23, 42, 0.68);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.level-card:hover {
+  border-color: var(--border-bright);
+  background: rgba(56, 189, 248, 0.14);
+  transform: translateY(-1px);
+}
+
+.level-card.active {
+  border-color: var(--teal);
+  background: rgba(45, 212, 191, 0.16);
+  box-shadow: 0 0 18px rgba(45, 212, 191, 0.22);
+}
+
+.level-num {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--cyan);
+}
+
+.level-name {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
 /* Bottom Floating Bar */
 .bottom-bar {
   position: absolute;

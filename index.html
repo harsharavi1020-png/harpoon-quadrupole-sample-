@@ -54,17 +54,54 @@
         <div class="card-eyebrow">2D Magnetic Arcade</div>
         <h2 id="overlayTitle" class="card-title">Harpoon Quadrupole</h2>
         <p id="overlayMessage" class="card-text">
-          Navigate the quadrupole field, keep your ship aligned, and fire when ready.
+          Launch from the sky whale cloud dock, navigate the quadrupole field, and master every phase.
         </p>
 
-        <div class="key-hints">
-          <div class="key-hint"><kbd>WASD</kbd> / <kbd>Arrows</kbd><span>Move</span></div>
-          <div class="key-hint"><kbd>Mouse</kbd><span>Aim</span></div>
-          <div class="key-hint"><kbd>Space</kbd><span>Fire / Start</span></div>
-          <div class="key-hint"><kbd>P</kbd><span>Pause</span></div>
+        <!-- Main Menu View -->
+        <div id="menuView" class="menu-view">
+          <div class="menu-buttons">
+            <button id="overlayStartBtn" class="btn-play">Play</button>
+            <button id="instructionsBtn" class="btn-secondary">Instructions</button>
+            <button id="levelSelectBtn" class="btn-secondary">Level Selection</button>
+          </div>
+          <p class="selected-phase-note">Selected: <strong id="selectedLevelLabel">Phase 1 · Cloud Dock</strong></p>
         </div>
 
-        <button id="overlayStartBtn" class="btn-play">Start Mission</button>
+        <!-- Instructions View -->
+        <div id="instructionsView" class="sub-view hidden">
+          <div class="key-hints">
+            <div class="key-hint"><kbd>WASD</kbd> / <kbd>Arrows</kbd><span>Move</span></div>
+            <div class="key-hint"><kbd>Mouse</kbd><span>Aim</span></div>
+            <div class="key-hint"><kbd>Space</kbd><span>Fire / Start</span></div>
+            <div class="key-hint"><kbd>P</kbd><span>Pause</span></div>
+            <div class="key-hint"><kbd>R</kbd><span>Reset</span></div>
+            <div class="key-hint"><span>N / S</span><span>Poles</span></div>
+          </div>
+          <button id="instructionsBackBtn" class="btn-secondary btn-full">Back</button>
+        </div>
+
+        <!-- Level Selection View -->
+        <div id="levelsView" class="sub-view hidden">
+          <div class="level-grid">
+            <button class="level-card active" data-level="1" data-name="Cloud Dock">
+              <span class="level-num">1</span>
+              <span class="level-name">Cloud Dock</span>
+            </button>
+            <button class="level-card" data-level="2" data-name="Whale Drift">
+              <span class="level-num">2</span>
+              <span class="level-name">Whale Drift</span>
+            </button>
+            <button class="level-card" data-level="3" data-name="Pole Storm">
+              <span class="level-num">3</span>
+              <span class="level-name">Pole Storm</span>
+            </button>
+            <button class="level-card" data-level="4" data-name="Starfall Core">
+              <span class="level-num">4</span>
+              <span class="level-name">Starfall Core</span>
+            </button>
+          </div>
+          <button id="levelsBackBtn" class="btn-secondary btn-full">Back</button>
+        </div>
       </div>
     </div>
 

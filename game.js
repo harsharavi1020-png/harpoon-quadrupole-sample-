@@ -11,6 +11,15 @@
   const overlayTitleEl = document.getElementById("overlayTitle");
   const overlayMessageEl = document.getElementById("overlayMessage");
   const overlayStartBtn = document.getElementById("overlayStartBtn");
+  const instructionsBtn = document.getElementById("instructionsBtn");
+  const levelSelectBtn = document.getElementById("levelSelectBtn");
+  const instructionsBackBtn = document.getElementById("instructionsBackBtn");
+  const levelsBackBtn = document.getElementById("levelsBackBtn");
+  const menuViewEl = document.getElementById("menuView");
+  const instructionsViewEl = document.getElementById("instructionsView");
+  const levelsViewEl = document.getElementById("levelsView");
+  const selectedLevelLabelEl = document.getElementById("selectedLevelLabel");
+  const levelCards = document.querySelectorAll(".level-card");
   const pauseBtn = document.getElementById("pauseBtn");
   const pauseIcon = document.getElementById("pauseIcon");
   const resetBtn = document.getElementById("resetBtn");
@@ -117,10 +126,17 @@
     renderLives();
   }
 
-  function showOverlay(title, message, buttonText) {
+  function setOverlayView(view) {
+    menuViewEl.classList.toggle("hidden", view !== "menu");
+    instructionsViewEl.classList.toggle("hidden", view !== "instructions");
+    levelsViewEl.classList.toggle("hidden", view !== "levels");
+  }
+
+  function showOverlay(title, message, buttonText, view = "menu") {
     overlayTitleEl.textContent = title;
     overlayMessageEl.textContent = message;
     overlayStartBtn.textContent = buttonText;
+    setOverlayView(view);
     overlayEl.classList.remove("hidden");
   }
 
@@ -130,7 +146,6 @@
 
   function resetGame() {
     state.score = 0;
-    state.level = 1;
     state.lives = state.maxLives;
     state.charge = 1;
     state.mode = "idle";
@@ -142,8 +157,9 @@
     updateHUD();
     showOverlay(
       "Harpoon Quadrupole",
-      "Navigate the quadrupole field, keep your ship aligned, and fire when ready.",
-      "Start Mission"
+      "Launch from the sky whale cloud dock, navigate the quadrupole field, and master every phase.",
+      "Play",
+      "menu"
     );
   }
 
@@ -625,6 +641,35 @@
     } else {
       startGame();
     }
+  });
+
+  instructionsBtn.addEventListener("click", () => {
+    setOverlayView("instructions");
+  });
+
+  levelSelectBtn.addEventListener("click", () => {
+    setOverlayView("levels");
+  });
+
+  instructionsBackBtn.addEventListener("click", () => {
+    setOverlayView("menu");
+  });
+
+  levelsBackBtn.addEventListener("click", () => {
+    setOverlayView("menu");
+  });
+
+  levelCards.forEach((card) => {
+    card.addEventListener("click", () => {
+      const selected = Number(card.dataset.level);
+      const name = card.dataset.name;
+      state.level = selected;
+      levelCards.forEach((c) => c.classList.remove("active"));
+      card.classList.add("active");
+      selectedLevelLabelEl.textContent = `Phase ${selected} · ${name}`;
+      updateHUD();
+      setOverlayView("menu");
+    });
   });
 
   pauseBtn.addEventListener("click", togglePause);
