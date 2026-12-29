@@ -3,7 +3,9 @@
   const ctx = canvas.getContext("2d");
 
   const scoreEl = document.getElementById("score");
+  const timerEl = document.getElementById("timer");
   const levelEl = document.getElementById("level");
+  const playerStatusEl = document.getElementById("playerStatus");
   const livesEl = document.getElementById("lives");
   const statusEl = document.getElementById("status");
   const chargeFillEl = document.getElementById("chargeFill");
@@ -98,6 +100,7 @@
     lives: 3,
     maxLives: 3,
     charge: 1, // 0..1 visual field charge bar
+    elapsed: 0,
     time: 0,
     lastTime: 0,
     rafId: null,
@@ -335,9 +338,28 @@
     livesEl.setAttribute("aria-label", `${state.lives} lives remaining`);
   }
 
+  function formatTime(seconds) {
+    const total = Math.floor(seconds);
+    const mins = String(Math.floor(total / 60)).padStart(2, "0");
+    const secs = String(total % 60).padStart(2, "0");
+    return `${mins}:${secs}`;
+  }
+
+  function getPlayerStatusLabel() {
+    if (state.mode === "idle") return "Ready";
+    if (state.mode === "paused") return "Paused";
+    if (state.mode === "gameover") return mission.completed ? "Cleared" : "Down";
+    if (invulnTimer > 0) return "Hurt";
+    if (activeWinchIndex >= 0) return "Tethered";
+    if (Math.hypot(player.vx, player.vy) > 40) return "Flying";
+    return "Hovering";
+  }
+
   function updateHUD() {
     scoreEl.textContent = String(state.score);
     levelEl.textContent = String(state.level);
+    timerEl.textContent = formatTime(state.elapsed);
+    playerStatusEl.textContent = getPlayerStatusLabel();
     chargeFillEl.style.width = `${Math.round(state.charge * 100)}%`;
 
     const statusText = {
@@ -416,6 +438,7 @@
     state.score = 0;
     state.lives = state.maxLives;
     state.charge = 1;
+    state.elapsed = 0;
     state.mode = "idle";
     player.x = viewW / 2;
     player.y = viewH * 0.56;
@@ -567,6 +590,11 @@
       player.angle = -Math.PI / 2 + Math.sin(state.time * 0.9) * 0.12;
       return;
     }
+
+    // Update elapsed mission timer & live player status
+    state.elapsed += dt;
+    timerEl.textContent = formatTime(state.elapsed);
+    playerStatusEl.textContent = getPlayerStatusLabel();
 
     // Alternating four-pole field timer (faster on higher phases)
     const fieldInterval = Math.max(2.6, 5.0 - (state.level - 1) * 0.6);
