@@ -147,6 +147,33 @@
   const SHADOW_DELAY = 3.0;
   const playerHistory = [];
   let shadowState = null;
+  // Advanced level obstacles
+  let obstacles = [];
+  let invulnTimer = 0;
+
+  function buildObstacles() {
+    obstacles = [];
+    if (state.level < 2) return;
+
+    const count = state.level === 2 ? 2 : state.level === 3 ? 4 : 6;
+    for (let i = 0; i < count; i++) {
+      const vertical = i % 2 === 1;
+      const baseX = viewW * (0.22 + ((i + 0.5) / count) * 0.58);
+      const baseY = viewH * (0.28 + (i % 3) * 0.18);
+      obstacles.push({
+        baseX,
+        baseY,
+        x: baseX,
+        y: baseY,
+        r: 16 + (i % 2) * 3,
+        range: vertical ? 75 + (i % 2) * 30 : 90 + (i % 2) * 40,
+        speed: 1.4 + state.level * 0.25 + (i % 3) * 0.25,
+        phase: i * 1.3,
+        vertical,
+        spin: 0,
+      });
+    }
+  }
 
   function triggerCableSnap(x1, y1, x2, y2, isNorth) {
     const mx = (x1 + x2) / 2;
@@ -266,6 +293,7 @@
     buildPlatforms();
     buildWinches();
     buildIonPathways();
+    buildObstacles();
 
     // Keep player inside new viewport
     player.x = Math.max(player.radius + 24, Math.min(viewW - player.radius - 24, player.x));
@@ -375,6 +403,8 @@
     tutorial.winchDone = false;
     tutorial.ionDone = false;
     tutorial.bonusAwarded = false;
+    invulnTimer = 0;
+    buildObstacles();
 
     updateHUD();
     showOverlay(
@@ -547,6 +577,44 @@
       const strength = (180000 / distSq) * (1 + (state.level - 1) * 0.15) * dir;
       player.vx += (fx / dist) * strength * dt;
       player.vy += (fy / dist) * strength * dt;
+    }
+
+    // Update advanced level patrolling obstacles & check collision
+    invulnTimer = Math.max(0, invulnTimer - dt);
+    for (const ob of obstacles) {
+      ob.spin += dt * 2.2;
+      const offset = Math.sin(state.time * ob.speed + ob.phase) * ob.range;
+      ob.x = ob.baseX + (ob.vertical ? 0 : offset);
+      ob.y = ob.baseY + (ob.vertical ? offset : 0);
+
+      if (state.mode === "running" && invulnTimer <= 0) {
+        const dx = player.x - ob.x;
+        const dy = player.y - ob.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < player.radius + ob.r - 2) {
+          state.lives = Math.max(0, state.lives - 1);
+          invulnTimer = 1.5;
+          activeWinchIndex = -1;
+          // Knockback impulse away from hazard
+          const nx = dist > 0.01 ? dx / dist : 1;
+          const ny = dist > 0.01 ? dy / dist : 0;
+          player.vx = nx * 320;
+          player.vy = ny * 320;
+          updateHUD();
+
+          if (state.lives <= 0) {
+            state.mode = "gameover";
+            updateHUD();
+            showOverlay(
+              "Signal Lost",
+              `Final Score: ${state.score} · Phase ${state.level}`,
+              "Play Again",
+              "menu"
+            );
+            return;
+          }
+        }
+      }
     }
 
     // Apply active winch tether force (N pulls in, S pushes out) & check snap distance
@@ -1376,6 +1444,53 @@
     ctx.restore();
   }
 
+  function drawObstacles() {
+    for (const ob of obstacles) {
+      ctx.save();
+      ctx.translate(ob.x, ob.y);
+
+      // Pulsing danger halo
+      const pulse = 1 + Math.sin(state.time * 5 + ob.phase) * 0.14;
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, ob.r * 2.1 * pulse);
+      g.addColorStop(0, "rgba(251, 113, 133, 0.42)");
+      g.addColorStop(1, "rgba(251, 113, 133, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, ob.r * 2.1 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating hazard spikes
+      ctx.rotate(ob.spin);
+      ctx.fillStyle = "#fb7185";
+      for (let i = 0; i < 6; i++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.beginPath();
+        ctx.moveTo(ob.r - 2, -4);
+        ctx.lineTo(ob.r + 8, 0);
+        ctx.lineTo(ob.r - 2, 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Dark metallic core
+      ctx.fillStyle = "#1e1b2e";
+      ctx.strokeStyle = "#fda4af";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, ob.r - 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Amber center eye
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
   function render() {
     ctx.clearRect(0, 0, viewW, viewH);
     drawSkyGradient();
@@ -1385,9 +1500,12 @@
     drawQuadrupoleBackdrop();
     drawCloudDock();
     drawFloatingPlatforms();
+    drawObstacles();
     drawParticles();
     drawShadow();
-    drawPlayer();
+    if (invulnTimer <= 0 || Math.floor(state.time * 14) % 2 === 0) {
+      drawPlayer();
+    }
   }
 
   function loop(timestamp) {
