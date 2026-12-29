@@ -92,6 +92,26 @@
 
   // Floating cloud-dock platforms (built dynamically for viewport size)
   let platforms = [];
+  // Interactive four-pole quadrupole winch mechanisms
+  let winches = [];
+  let activeWinchIndex = -1;
+  let hoveredWinchIndex = -1;
+
+  function buildWinches() {
+    const cx = viewW / 2;
+    const cy = viewH / 2;
+    const offsetX = Math.min(viewW * 0.38, 360);
+    const offsetY = Math.min(viewH * 0.34, 220);
+    const prevPolarities = winches.map((w) => w.polarity);
+
+    winches = [
+      { x: cx - offsetX, y: cy - offsetY, r: 24, polarity: prevPolarities[0] || "N", pulse: 0, spin: 0 },
+      { x: cx + offsetX, y: cy - offsetY, r: 24, polarity: prevPolarities[1] || "S", pulse: 0, spin: 0 },
+      { x: cx - offsetX, y: cy + offsetY, r: 24, polarity: prevPolarities[2] || "S", pulse: 0, spin: 0 },
+      { x: cx + offsetX, y: cy + offsetY, r: 24, polarity: prevPolarities[3] || "N", pulse: 0, spin: 0 },
+    ];
+    if (activeWinchIndex >= winches.length) activeWinchIndex = -1;
+  }
 
   function buildPlatforms() {
     platforms = [
@@ -112,6 +132,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     buildPlatforms();
+    buildWinches();
 
     // Keep player inside new viewport
     player.x = Math.max(player.radius + 24, Math.min(viewW - player.radius - 24, player.x));
@@ -239,6 +260,14 @@
       plat.y = plat.baseY + Math.sin(state.time * 1.15 + plat.bobPhase) * plat.bobAmp;
     }
 
+    // Update winch wheel rotation & pulse decay
+    for (let i = 0; i < winches.length; i++) {
+      const w = winches[i];
+      w.pulse = Math.max(0, w.pulse - dt * 2.4);
+      const speedMul = i === activeWinchIndex ? 3.2 : 0.45;
+      w.spin += (w.polarity === "N" ? 1 : -1) * dt * speedMul;
+    }
+
     if (state.mode !== "running") {
       // Gentle idle hover motion
       player.angle = -Math.PI / 2 + Math.sin(state.time * 0.9) * 0.12;
@@ -280,6 +309,21 @@
     // Snap tiny residual drift to zero
     if (Math.abs(player.vx) < 1) player.vx = 0;
     if (Math.abs(player.vy) < 1) player.vy = 0;
+
+    // Apply active winch tether force (N pulls in, S pushes out)
+    if (activeWinchIndex >= 0 && winches[activeWinchIndex]) {
+      const w = winches[activeWinchIndex];
+      const wx = w.x - player.x;
+      const wy = w.y - player.y;
+      const dist = Math.hypot(wx, wy);
+      if (dist > 44) {
+        const dir = w.polarity === "N" ? 1 : -1;
+        const pull = 920 * dir;
+        player.vx += (wx / dist) * pull * dt;
+        player.vy += (wy / dist) * pull * dt;
+      }
+      state.charge = Math.max(0, state.charge - dt * 0.12);
+    }
 
     player.x += player.vx * dt;
     player.y += player.vy * dt;
@@ -385,37 +429,84 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Decorative corner quadrupole poles
-    const offsetX = Math.min(viewW * 0.38, 360);
-    const offsetY = Math.min(viewH * 0.34, 230);
-    const poles = [
-      { x: cx - offsetX, y: cy - offsetY, color: "rgba(56, 189, 248, 0.18)", label: "N" },
-      { x: cx + offsetX, y: cy - offsetY, color: "rgba(251, 113, 133, 0.18)", label: "S" },
-      { x: cx - offsetX, y: cy + offsetY, color: "rgba(251, 113, 133, 0.18)", label: "S" },
-      { x: cx + offsetX, y: cy + offsetY, color: "rgba(56, 189, 248, 0.18)", label: "N" },
-    ];
+    // Interactive four-pole winch mechanisms
+    for (let i = 0; i < winches.length; i++) {
+      const pole = winches[i];
+      const isNorth = pole.polarity === "N";
+      const isActive = i === activeWinchIndex;
+      const isHovered = i === hoveredWinchIndex;
+      const baseRGB = isNorth ? "56, 189, 248" : "251, 113, 133";
 
-    for (const pole of poles) {
-      const pulse = 1 + Math.sin(state.time * 1.8) * 0.08;
-      const g = ctx.createRadialGradient(pole.x, pole.y, 4, pole.x, pole.y, 70 * pulse);
-      g.addColorStop(0, pole.color);
+      // Radial magnetic glow
+      const pulseScale = 1 + Math.sin(state.time * 2.2 + i) * 0.08 + pole.pulse * 0.35;
+      const g = ctx.createRadialGradient(pole.x, pole.y, 4, pole.x, pole.y, 68 * pulseScale);
+      g.addColorStop(0, `rgba(${baseRGB}, ${isActive ? 0.38 : 0.22})`);
       g.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(pole.x, pole.y, 70 * pulse, 0, Math.PI * 2);
+      ctx.arc(pole.x, pole.y, 68 * pulseScale, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = pole.color.replace("0.18", "0.45");
-      ctx.lineWidth = 1.5;
+      // Rotating brass winch gear ring
+      ctx.save();
+      ctx.translate(pole.x, pole.y);
+      ctx.rotate(pole.spin);
+      ctx.strokeStyle = isActive ? "#fde047" : "rgba(212, 163, 115, 0.78)";
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(pole.x, pole.y, 16, 0, Math.PI * 2);
+      ctx.arc(0, 0, pole.r + 3, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = pole.color.replace("0.18", "0.75");
-      ctx.font = "700 11px system-ui, sans-serif";
+      for (let t = 0; t < 4; t++) {
+        const a = (Math.PI / 2) * t;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (pole.r - 1), Math.sin(a) * (pole.r - 1));
+        ctx.lineTo(Math.cos(a) * (pole.r + 8), Math.sin(a) * (pole.r + 8));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Hover or active highlight ring
+      if (isHovered || isActive) {
+        ctx.strokeStyle = isActive ? "rgba(253, 224, 71, 0.9)" : `rgba(${baseRGB}, 0.85)`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(pole.x, pole.y, pole.r + 13, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Pole core disc
+      ctx.fillStyle = "rgba(9, 19, 48, 0.88)";
+      ctx.strokeStyle = `rgba(${baseRGB}, 0.92)`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pole.x, pole.y, pole.r - 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // N / S label
+      ctx.fillStyle = isNorth ? "#7dd3fc" : "#fda4af";
+      ctx.font = "800 13px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(pole.label, pole.x, pole.y + 0.5);
+      ctx.fillText(pole.polarity, pole.x, pole.y + 0.5);
+    }
+
+    // Draw active harpoon winch tether cable
+    if (activeWinchIndex >= 0 && winches[activeWinchIndex]) {
+      const w = winches[activeWinchIndex];
+      const isNorth = w.polarity === "N";
+      ctx.strokeStyle = isNorth ? "rgba(56, 189, 248, 0.85)" : "rgba(251, 113, 133, 0.85)";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -state.time * (isNorth ? 48 : -48);
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.y);
+      ctx.lineTo(w.x, w.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
     ctx.restore();
   }
@@ -823,6 +914,26 @@
     pointer.x = e.clientX;
     pointer.y = e.clientY;
     pointer.active = true;
+
+    // Track hovered winch pole for visual feedback
+    hoveredWinchIndex = -1;
+    for (let i = 0; i < winches.length; i++) {
+      if (Math.hypot(e.clientX - winches[i].x, e.clientY - winches[i].y) <= winches[i].r + 12) {
+        hoveredWinchIndex = i;
+        break;
+      }
+    }
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    for (let i = 0; i < winches.length; i++) {
+      const w = winches[i];
+      if (Math.hypot(e.clientX - w.x, e.clientY - w.y) <= w.r + 12) {
+        w.polarity = w.polarity === "N" ? "S" : "N";
+        w.pulse = 1;
+        return;
+      }
+    }
   });
 
   window.addEventListener("keydown", (e) => {
@@ -836,12 +947,32 @@
     }
 
     if (e.code === "KeyR") {
+      activeWinchIndex = -1;
       resetGame();
       return;
     }
 
-    if (e.code === "Space" && (state.mode === "idle" || state.mode === "gameover")) {
-      startGame();
+    if (e.code === "Space") {
+      if (state.mode === "idle" || state.mode === "gameover") {
+        startGame();
+      } else if (state.mode === "running") {
+        if (activeWinchIndex >= 0) {
+          activeWinchIndex = -1;
+        } else {
+          // Latch onto the nearest winch pole
+          let bestIdx = -1;
+          let bestDist = Infinity;
+          for (let i = 0; i < winches.length; i++) {
+            const d = Math.hypot(winches[i].x - player.x, winches[i].y - player.y);
+            if (d < bestDist) {
+              bestDist = d;
+              bestIdx = i;
+            }
+          }
+          activeWinchIndex = bestIdx;
+          if (bestIdx >= 0) winches[bestIdx].pulse = 1;
+        }
+      }
       return;
     }
 
