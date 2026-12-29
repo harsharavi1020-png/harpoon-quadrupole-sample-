@@ -104,6 +104,53 @@
   // Alternating quadrupole field cycle
   let fieldTimer = 0;
   let fieldPulse = 0;
+  // Winding pathways for drifting ion particles
+  let ionPathways = [];
+  const ionStreamParticles = Array.from({ length: 30 }, (_, i) => ({
+    pathIdx: i % 3,
+    t: Math.random(),
+    speed: 0.08 + Math.random() * 0.09,
+    r: 2.2 + Math.random() * 2.2,
+    hue: i % 3 === 0 ? 192 : i % 3 === 1 ? 168 : 46,
+  }));
+
+  function buildIonPathways() {
+    ionPathways = [
+      {
+        p0: { x: -40, y: viewH * 0.24 },
+        p1: { x: viewW * 0.28, y: viewH * 0.1 },
+        p2: { x: viewW * 0.68, y: viewH * 0.44 },
+        p3: { x: viewW + 40, y: viewH * 0.26 },
+        color: "rgba(56, 189, 248, 0.16)",
+      },
+      {
+        p0: { x: -40, y: viewH * 0.56 },
+        p1: { x: viewW * 0.34, y: viewH * 0.78 },
+        p2: { x: viewW * 0.64, y: viewH * 0.24 },
+        p3: { x: viewW + 40, y: viewH * 0.52 },
+        color: "rgba(45, 212, 191, 0.15)",
+      },
+      {
+        p0: { x: -40, y: viewH * 0.74 },
+        p1: { x: viewW * 0.26, y: viewH * 0.42 },
+        p2: { x: viewW * 0.74, y: viewH * 0.8 },
+        p3: { x: viewW + 40, y: viewH * 0.66 },
+        color: "rgba(253, 224, 71, 0.13)",
+      },
+    ];
+  }
+
+  function cubicBezierPoint(path, t) {
+    const u = 1 - t;
+    const tt = t * t;
+    const uu = u * u;
+    const uuu = uu * u;
+    const ttt = tt * t;
+    return {
+      x: uuu * path.p0.x + 3 * uu * t * path.p1.x + 3 * u * tt * path.p2.x + ttt * path.p3.x,
+      y: uuu * path.p0.y + 3 * uu * t * path.p1.y + 3 * u * tt * path.p2.y + ttt * path.p3.y,
+    };
+  }
 
   function buildWinches() {
     const cx = viewW / 2;
@@ -141,6 +188,7 @@
 
     buildPlatforms();
     buildWinches();
+    buildIonPathways();
 
     // Keep player inside new viewport
     player.x = Math.max(player.radius + 24, Math.min(viewW - player.radius - 24, player.x));
@@ -279,6 +327,12 @@
       if (p.x > viewW + 10) p.x = -10;
       if (p.y < -10) p.y = viewH + 10;
       if (p.y > viewH + 10) p.y = -10;
+    }
+
+    // Drift ion particles along winding pathways
+    for (const ion of ionStreamParticles) {
+      ion.t += ion.speed * dt;
+      if (ion.t > 1) ion.t -= 1;
     }
 
     // Drift parallax clouds
@@ -978,10 +1032,59 @@
     }
   }
 
+  function drawIonPathways() {
+    ctx.save();
+    for (const path of ionPathways) {
+      // Soft glowing curved ribbon
+      ctx.strokeStyle = path.color;
+      ctx.lineWidth = 10;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(path.p0.x, path.p0.y);
+      ctx.bezierCurveTo(path.p1.x, path.p1.y, path.p2.x, path.p2.y, path.p3.x, path.p3.y);
+      ctx.stroke();
+
+      // Delicate flowing center guide line
+      ctx.strokeStyle = path.color.replace(/0\.\d+\)/, "0.42)");
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([8, 12]);
+      ctx.lineDashOffset = -state.time * 28;
+      ctx.beginPath();
+      ctx.moveTo(path.p0.x, path.p0.y);
+      ctx.bezierCurveTo(path.p1.x, path.p1.y, path.p2.x, path.p2.y, path.p3.x, path.p3.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Glowing ion particles gliding along the pathways
+    for (const ion of ionStreamParticles) {
+      const path = ionPathways[ion.pathIdx];
+      if (!path) continue;
+      const pos = cubicBezierPoint(path, ion.t);
+      const glowR = ion.r * 4.2;
+
+      const g = ctx.createRadialGradient(pos.x, pos.y, 0.5, pos.x, pos.y, glowR);
+      g.addColorStop(0, `hsla(${ion.hue}, 100%, 90%, 0.9)`);
+      g.addColorStop(0.45, `hsla(${ion.hue}, 95%, 70%, 0.35)`);
+      g.addColorStop(1, `hsla(${ion.hue}, 95%, 65%, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `hsla(${ion.hue}, 100%, 96%, 0.95)`;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, ion.r * 0.75, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, viewW, viewH);
     drawSkyGradient();
     drawClouds();
+    drawIonPathways();
     drawSkyWhale();
     drawQuadrupoleBackdrop();
     drawCloudDock();
