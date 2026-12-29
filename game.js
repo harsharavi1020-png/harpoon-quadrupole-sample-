@@ -64,15 +64,17 @@
 
   const keys = new Set();
 
-  // Ambient drifting stardust & sky motes
-  const particles = Array.from({ length: 48 }, () => ({
+  // Ambient glowing stardust particles with smooth movement
+  const particles = Array.from({ length: 56 }, () => ({
     x: Math.random() * viewW,
     y: Math.random() * viewH,
-    r: 1 + Math.random() * 2.4,
-    vx: 6 + Math.random() * 14,
-    vy: -4 + (Math.random() - 0.5) * 10,
-    hue: Math.random() > 0.45 ? 45 : 192,
-    alpha: 0.3 + Math.random() * 0.55,
+    r: 1.8 + Math.random() * 2.8,
+    vx: 10 + Math.random() * 18,
+    vy: (Math.random() - 0.5) * 14,
+    hue: Math.random() > 0.45 ? 46 : Math.random() > 0.5 ? 192 : 168,
+    alpha: 0.4 + Math.random() * 0.45,
+    twinklePhase: Math.random() * Math.PI * 2,
+    twinkleSpeed: 1.5 + Math.random() * 2.2,
   }));
 
   // Soft parallax cloud banks
@@ -586,12 +588,29 @@
   }
 
   function drawParticles() {
+    ctx.save();
     for (const p of particles) {
-      ctx.fillStyle = `hsla(${p.hue}, 90%, 72%, ${p.alpha})`;
+      const twinkle = 0.65 + 0.35 * Math.sin(state.time * p.twinkleSpeed + p.twinklePhase);
+      const a = p.alpha * twinkle;
+      const glowR = p.r * 4.5;
+
+      // Soft outer radial glow
+      const g = ctx.createRadialGradient(p.x, p.y, 0.5, p.x, p.y, glowR);
+      g.addColorStop(0, `hsla(${p.hue}, 100%, 88%, ${a})`);
+      g.addColorStop(0.4, `hsla(${p.hue}, 95%, 70%, ${a * 0.4})`);
+      g.addColorStop(1, `hsla(${p.hue}, 95%, 65%, 0)`);
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bright core dot
+      ctx.fillStyle = `hsla(${p.hue}, 100%, 94%, ${Math.min(1, a * 1.15)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * 0.72, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
   }
 
   function drawPlayer() {
