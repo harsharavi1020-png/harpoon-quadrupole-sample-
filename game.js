@@ -23,6 +23,9 @@
   const pauseBtn = document.getElementById("pauseBtn");
   const pauseIcon = document.getElementById("pauseIcon");
   const resetBtn = document.getElementById("resetBtn");
+  const winchButtons = document.querySelectorAll(".winch-btn");
+  const flipAllBtn = document.getElementById("flipAllBtn");
+  const releaseWinchBtn = document.getElementById("releaseWinchBtn");
 
   let viewW = window.innerWidth;
   let viewH = window.innerHeight;
@@ -165,6 +168,41 @@
     pauseBtn.disabled = state.mode !== "running" && state.mode !== "paused";
     pauseIcon.textContent = state.mode === "paused" ? "▶" : "II";
     renderLives();
+    syncWinchButtons();
+  }
+
+  function syncWinchButtons() {
+    winchButtons.forEach((btn) => {
+      const idx = Number(btn.dataset.winch);
+      const w = winches[idx];
+      if (!w) return;
+      btn.classList.toggle("active", idx === activeWinchIndex);
+      btn.classList.toggle("south", w.polarity === "S");
+      const polEl = btn.querySelector(".w-pol");
+      if (polEl) polEl.textContent = w.polarity;
+    });
+    if (releaseWinchBtn) {
+      releaseWinchBtn.disabled = activeWinchIndex < 0;
+    }
+  }
+
+  function activateWinch(idx) {
+    if (idx < 0 || idx >= winches.length) return;
+    if (activeWinchIndex === idx) {
+      activeWinchIndex = -1;
+    } else {
+      activeWinchIndex = idx;
+      winches[idx].pulse = 1;
+    }
+    syncWinchButtons();
+  }
+
+  function flipAllWinches() {
+    for (const w of winches) {
+      w.polarity = w.polarity === "N" ? "S" : "N";
+      w.pulse = 1;
+    }
+    syncWinchButtons();
   }
 
   function setOverlayView(view) {
@@ -931,6 +969,7 @@
       if (Math.hypot(e.clientX - w.x, e.clientY - w.y) <= w.r + 12) {
         w.polarity = w.polarity === "N" ? "S" : "N";
         w.pulse = 1;
+        syncWinchButtons();
         return;
       }
     }
@@ -949,6 +988,17 @@
     if (e.code === "KeyR") {
       activeWinchIndex = -1;
       resetGame();
+      return;
+    }
+
+    if (e.code === "KeyF") {
+      flipAllWinches();
+      return;
+    }
+
+    if (["Digit1", "Digit2", "Digit3", "Digit4"].includes(e.code)) {
+      const idx = Number(e.code.replace("Digit", "")) - 1;
+      activateWinch(idx);
       return;
     }
 
@@ -1022,6 +1072,19 @@
       updateHUD();
       setOverlayView("menu");
     });
+  });
+
+  winchButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activateWinch(Number(btn.dataset.winch));
+    });
+  });
+
+  flipAllBtn.addEventListener("click", flipAllWinches);
+
+  releaseWinchBtn.addEventListener("click", () => {
+    activeWinchIndex = -1;
+    syncWinchButtons();
   });
 
   pauseBtn.addEventListener("click", togglePause);

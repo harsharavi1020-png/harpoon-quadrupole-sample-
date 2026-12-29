@@ -113,10 +113,20 @@
           <div id="chargeFill" class="charge-fill"></div>
         </div>
       </div>
+
+      <div class="winch-controls" aria-label="Winch assembly controls">
+        <button class="winch-btn" data-winch="0" title="Toggle Winch 1 (Key 1)">W1 <span class="w-pol">N</span></button>
+        <button class="winch-btn" data-winch="1" title="Toggle Winch 2 (Key 2)">W2 <span class="w-pol">S</span></button>
+        <button class="winch-btn" data-winch="2" title="Toggle Winch 3 (Key 3)">W3 <span class="w-pol">S</span></button>
+        <button class="winch-btn" data-winch="3" title="Toggle Winch 4 (Key 4)">W4 <span class="w-pol">N</span></button>
+        <button id="flipAllBtn" class="winch-action-btn" title="Flip All Polarities (F)">Flip Poles</button>
+        <button id="releaseWinchBtn" class="winch-action-btn" title="Release Tether (Space)" disabled>Release</button>
+      </div>
+
       <div class="bottom-hints">
         <span><kbd>WASD</kbd> Move</span>
-        <span><kbd>P</kbd> Pause</span>
-        <span><kbd>R</kbd> Reset</span>
+        <span><kbd>1-4</kbd> Winch</span>
+        <span><kbd>F</kbd> Flip</span>
       </div>
     </footer>
   </div>

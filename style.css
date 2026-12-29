@@ -471,6 +471,60 @@ kbd {
   padding: 6px 14px;
 }
 
+.winch-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  border-radius: 999px;
+  padding: 5px 8px;
+}
+
+.winch-btn,
+.winch-action-btn {
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.72);
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+}
+
+.winch-btn:hover,
+.winch-action-btn:hover:not(:disabled) {
+  border-color: var(--border-bright);
+  background: rgba(56, 189, 248, 0.2);
+  transform: translateY(-1px);
+}
+
+.winch-btn.active {
+  border-color: #fde047;
+  background: rgba(253, 224, 71, 0.18);
+  color: #fef08a;
+  box-shadow: 0 0 12px rgba(253, 224, 71, 0.35);
+}
+
+.winch-btn .w-pol {
+  display: inline-block;
+  margin-left: 3px;
+  color: var(--cyan);
+}
+
+.winch-btn.south .w-pol {
+  color: var(--rose);
+}
+
+.winch-action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 @media (max-width: 680px) {
   .brand-group {
     padding: 6px 10px 6px 6px;
