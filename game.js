@@ -31,6 +31,31 @@
   const tutWinchEl = document.getElementById("tutWinch");
   const tutIonEl = document.getElementById("tutIon");
   const tutDoneMsgEl = document.getElementById("tutDoneMsg");
+  const missionPanelEl = document.getElementById("missionPanel");
+  const missionPctEl = document.getElementById("missionPct");
+  const missionGoalTextEl = document.getElementById("missionGoalText");
+  const missionFillEl = document.getElementById("missionFill");
+
+  // Mission objective & progress tracking
+  const mission = {
+    ionsDelivered: 0,
+    targetIons: 3,
+    completed: false,
+  };
+
+  function getMissionTarget(level) {
+    return 2 + level * 2; // Phase 1: 4, Phase 2: 6, Phase 3: 8, Phase 4: 10
+  }
+
+  function updateMissionUI() {
+    const show = state.mode === "running";
+    missionPanelEl.classList.toggle("hidden", !show);
+
+    const pct = Math.min(100, Math.round((mission.ionsDelivered / mission.targetIons) * 100));
+    missionPctEl.textContent = `${pct}%`;
+    missionFillEl.style.width = `${pct}%`;
+    missionGoalTextEl.textContent = `Guide ions: ${mission.ionsDelivered} / ${mission.targetIons}`;
+  }
 
   // Tutorial challenge state (active on Phase 1)
   const tutorial = {
@@ -328,6 +353,7 @@
     renderLives();
     syncWinchButtons();
     updateTutorialUI();
+    updateMissionUI();
   }
 
   function syncWinchButtons() {
@@ -404,6 +430,9 @@
     tutorial.ionDone = false;
     tutorial.bonusAwarded = false;
     invulnTimer = 0;
+    mission.ionsDelivered = 0;
+    mission.targetIons = getMissionTarget(state.level);
+    mission.completed = false;
     buildObstacles();
 
     updateHUD();
@@ -479,6 +508,23 @@
           if (ion.guided && state.level === 1 && !tutorial.ionDone) {
             tutorial.ionDone = true;
             updateTutorialUI();
+          }
+
+          if (!mission.completed) {
+            mission.ionsDelivered += 1;
+            updateMissionUI();
+            if (mission.ionsDelivered >= mission.targetIons) {
+              mission.completed = true;
+              const isFinal = state.level >= 4;
+              state.mode = "gameover";
+              updateHUD();
+              showOverlay(
+                isFinal ? "All Phases Cleared!" : `Phase ${state.level} Complete!`,
+                `Objective reached · Score: ${state.score}`,
+                isFinal ? "Play Again" : "Next Phase",
+                "menu"
+              );
+            }
           }
         }
       }
@@ -1614,6 +1660,16 @@
     if (state.mode === "paused") {
       togglePause();
     } else {
+      if (mission.completed) {
+        state.level = state.level < 4 ? state.level + 1 : 1;
+        levelCards.forEach((c) => {
+          c.classList.toggle("active", Number(c.dataset.level) === state.level);
+        });
+        const activeCard = document.querySelector(`.level-card[data-level="${state.level}"]`);
+        if (activeCard) {
+          selectedLevelLabelEl.textContent = `Phase ${state.level} · ${activeCard.dataset.name}`;
+        }
+      }
       startGame();
     }
   });
