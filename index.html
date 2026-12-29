@@ -136,6 +136,51 @@
           </div>
           <button id="levelsBackBtn" class="btn-secondary btn-full">Back</button>
         </div>
+
+        <!-- Victory Screen View -->
+        <div id="victoryView" class="sub-view hidden">
+          <div class="result-stats">
+            <div class="result-stat">
+              <span class="result-label">Score</span>
+              <span id="victoryScore" class="result-value victory-accent">0</span>
+            </div>
+            <div class="result-stat">
+              <span class="result-label">Time</span>
+              <span id="victoryTime" class="result-value">00:00</span>
+            </div>
+            <div class="result-stat">
+              <span class="result-label">Level</span>
+              <span id="victoryLevel" class="result-value">1</span>
+            </div>
+          </div>
+          <div class="menu-buttons">
+            <button id="victoryNextBtn" class="btn-play">Next Phase</button>
+            <button id="victoryRestartBtn" class="btn-secondary">Restart Level</button>
+            <button id="victoryMenuBtn" class="btn-secondary">Main Menu</button>
+          </div>
+        </div>
+
+        <!-- Game Over Screen View -->
+        <div id="gameOverView" class="sub-view hidden">
+          <div class="result-stats">
+            <div class="result-stat">
+              <span class="result-label">Score</span>
+              <span id="gameOverScore" class="result-value danger-accent">0</span>
+            </div>
+            <div class="result-stat">
+              <span class="result-label">Time</span>
+              <span id="gameOverTime" class="result-value">00:00</span>
+            </div>
+            <div class="result-stat">
+              <span class="result-label">Level</span>
+              <span id="gameOverLevel" class="result-value">1</span>
+            </div>
+          </div>
+          <div class="menu-buttons">
+            <button id="gameOverRestartBtn" class="btn-play">Restart Mission</button>
+            <button id="gameOverMenuBtn" class="btn-secondary">Main Menu</button>
+          </div>
+        </div>
       </div>
     </div>
 

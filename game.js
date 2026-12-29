@@ -20,6 +20,19 @@
   const menuViewEl = document.getElementById("menuView");
   const instructionsViewEl = document.getElementById("instructionsView");
   const levelsViewEl = document.getElementById("levelsView");
+  const victoryViewEl = document.getElementById("victoryView");
+  const gameOverViewEl = document.getElementById("gameOverView");
+  const victoryScoreEl = document.getElementById("victoryScore");
+  const victoryTimeEl = document.getElementById("victoryTime");
+  const victoryLevelEl = document.getElementById("victoryLevel");
+  const victoryNextBtn = document.getElementById("victoryNextBtn");
+  const victoryRestartBtn = document.getElementById("victoryRestartBtn");
+  const victoryMenuBtn = document.getElementById("victoryMenuBtn");
+  const gameOverScoreEl = document.getElementById("gameOverScore");
+  const gameOverTimeEl = document.getElementById("gameOverTime");
+  const gameOverLevelEl = document.getElementById("gameOverLevel");
+  const gameOverRestartBtn = document.getElementById("gameOverRestartBtn");
+  const gameOverMenuBtn = document.getElementById("gameOverMenuBtn");
   const selectedLevelLabelEl = document.getElementById("selectedLevelLabel");
   const levelCards = document.querySelectorAll(".level-card");
   const pauseBtn = document.getElementById("pauseBtn");
@@ -493,6 +506,8 @@
     menuViewEl.classList.toggle("hidden", view !== "menu");
     instructionsViewEl.classList.toggle("hidden", view !== "instructions");
     levelsViewEl.classList.toggle("hidden", view !== "levels");
+    victoryViewEl.classList.toggle("hidden", view !== "victory");
+    gameOverViewEl.classList.toggle("hidden", view !== "gameover");
   }
 
   function showOverlay(title, message, buttonText, view = "menu") {
@@ -616,12 +631,16 @@
               playSFX("complete");
               const isFinal = state.level >= 4;
               state.mode = "gameover";
+              victoryScoreEl.textContent = String(state.score);
+              victoryTimeEl.textContent = formatTime(state.elapsed);
+              victoryLevelEl.textContent = String(state.level);
+              victoryNextBtn.textContent = isFinal ? "Play Again" : "Next Phase";
               updateHUD();
               showOverlay(
-                isFinal ? "All Phases Cleared!" : `Phase ${state.level} Complete!`,
-                `Objective reached · Score: ${state.score}`,
+                isFinal ? "All Phases Cleared!" : `Phase ${state.level} Victory!`,
+                "All drifting ions safely guided to their destinations.",
                 isFinal ? "Play Again" : "Next Phase",
-                "menu"
+                "victory"
               );
             }
           }
@@ -755,12 +774,15 @@
 
           if (state.lives <= 0) {
             state.mode = "gameover";
+            gameOverScoreEl.textContent = String(state.score);
+            gameOverTimeEl.textContent = formatTime(state.elapsed);
+            gameOverLevelEl.textContent = String(state.level);
             updateHUD();
             showOverlay(
-              "Signal Lost",
-              `Final Score: ${state.score} · Phase ${state.level}`,
-              "Play Again",
-              "menu"
+              "Game Over",
+              "Your integrity dropped to zero in the quadrupole field.",
+              "Restart Mission",
+              "gameover"
             );
             return;
           }
@@ -1821,6 +1843,33 @@
     activeWinchIndex = -1;
     syncWinchButtons();
   });
+
+  victoryNextBtn.addEventListener("click", () => {
+    state.level = state.level < 4 ? state.level + 1 : 1;
+    levelCards.forEach((c) => {
+      c.classList.toggle("active", Number(c.dataset.level) === state.level);
+    });
+    const activeCard = document.querySelector(`.level-card[data-level="${state.level}"]`);
+    if (activeCard) {
+      selectedLevelLabelEl.textContent = `Phase ${state.level} · ${activeCard.dataset.name}`;
+    }
+    resetGame();
+    startGame();
+  });
+
+  victoryRestartBtn.addEventListener("click", () => {
+    resetGame();
+    startGame();
+  });
+
+  victoryMenuBtn.addEventListener("click", resetGame);
+
+  gameOverRestartBtn.addEventListener("click", () => {
+    resetGame();
+    startGame();
+  });
+
+  gameOverMenuBtn.addEventListener("click", resetGame);
 
   soundBtn.addEventListener("click", toggleSound);
   pauseBtn.addEventListener("click", togglePause);
