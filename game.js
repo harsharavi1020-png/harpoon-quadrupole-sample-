@@ -99,6 +99,9 @@
   let winches = [];
   let activeWinchIndex = -1;
   let hoveredWinchIndex = -1;
+  // Alternating quadrupole field cycle
+  let fieldTimer = 0;
+  let fieldPulse = 0;
 
   function buildWinches() {
     const cx = viewW / 2;
@@ -306,10 +309,21 @@
       w.spin += (w.polarity === "N" ? 1 : -1) * dt * speedMul;
     }
 
+    fieldPulse = Math.max(0, fieldPulse - dt * 1.4);
+
     if (state.mode !== "running") {
       // Gentle idle hover motion
       player.angle = -Math.PI / 2 + Math.sin(state.time * 0.9) * 0.12;
       return;
+    }
+
+    // Alternating four-pole field timer (faster on higher phases)
+    const fieldInterval = Math.max(2.6, 5.0 - (state.level - 1) * 0.6);
+    fieldTimer += dt;
+    if (fieldTimer >= fieldInterval) {
+      fieldTimer = 0;
+      fieldPulse = 1;
+      flipAllWinches();
     }
 
     // Smooth keyboard-controlled movement with acceleration & damping
@@ -347,6 +361,18 @@
     // Snap tiny residual drift to zero
     if (Math.abs(player.vx) < 1) player.vx = 0;
     if (Math.abs(player.vy) < 1) player.vy = 0;
+
+    // Continuous ambient quadrupole field force from all 4 poles
+    for (const w of winches) {
+      const fx = w.x - player.x;
+      const fy = w.y - player.y;
+      const distSq = fx * fx + fy * fy + 16000; // softened so force stays smooth
+      const dist = Math.sqrt(distSq);
+      const dir = w.polarity === "N" ? 1 : -1;
+      const strength = (180000 / distSq) * (1 + (state.level - 1) * 0.15) * dir;
+      player.vx += (fx / dist) * strength * dt;
+      player.vy += (fy / dist) * strength * dt;
+    }
 
     // Apply active winch tether force (N pulls in, S pushes out)
     if (activeWinchIndex >= 0 && winches[activeWinchIndex]) {
@@ -444,6 +470,16 @@
     const cx = viewW / 2;
     const cy = viewH / 2;
     const maxR = Math.min(viewW, viewH) * 0.48;
+
+    // Alternating field flip shockwave ring
+    if (fieldPulse > 0.01) {
+      const waveR = (1 - fieldPulse) * Math.min(viewW, viewH) * 0.55;
+      ctx.strokeStyle = `rgba(94, 234, 212, ${fieldPulse * 0.5})`;
+      ctx.lineWidth = 3 * fieldPulse;
+      ctx.beginPath();
+      ctx.arc(cx, cy, waveR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Subtle polar rings
     ctx.save();
