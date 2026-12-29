@@ -25,6 +25,77 @@
   const pauseBtn = document.getElementById("pauseBtn");
   const pauseIcon = document.getElementById("pauseIcon");
   const resetBtn = document.getElementById("resetBtn");
+  const soundBtn = document.getElementById("soundBtn");
+
+  // Web Audio API synthesizer for dreamy background music & SFX
+  let audioCtx = null;
+  let musicTimer = null;
+  let soundEnabled = true;
+  let musicStep = 0;
+  const skyNotes = [261.63, 329.63, 392.0, 493.88, 392.0, 329.63, 293.66, 392.0]; // Cmaj7 dream loop
+
+  function ensureAudio() {
+    if (!soundEnabled) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, duration, type = "sine", vol = 0.08, endFreq = null) {
+    const ctxAudio = ensureAudio();
+    if (!ctxAudio) return;
+    const now = ctxAudio.currentTime;
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+    }
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function playSFX(name) {
+    if (!soundEnabled) return;
+    if (name === "winch") playTone(440, 0.14, "triangle", 0.09, 660);
+    else if (name === "flip") playTone(320, 0.18, "sine", 0.06, 220);
+    else if (name === "snap") playTone(520, 0.16, "sawtooth", 0.08, 120);
+    else if (name === "ion") playTone(740, 0.22, "sine", 0.08, 1046);
+    else if (name === "hurt") playTone(160, 0.28, "sawtooth", 0.1, 70);
+    else if (name === "complete") {
+      playTone(523.25, 0.18, "triangle", 0.09);
+      setTimeout(() => playTone(659.25, 0.18, "triangle", 0.09), 120);
+      setTimeout(() => playTone(783.99, 0.35, "triangle", 0.1), 240);
+    }
+  }
+
+  function startMusic() {
+    if (musicTimer || !soundEnabled) return;
+    ensureAudio();
+    musicTimer = setInterval(() => {
+      if (!soundEnabled || state.mode !== "running") return;
+      const freq = skyNotes[musicStep % skyNotes.length];
+      musicStep += 1;
+      playTone(freq * 0.5, 0.85, "sine", 0.028);
+      if (musicStep % 2 === 0) playTone(freq, 0.45, "triangle", 0.018);
+    }, 520);
+  }
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+    if (soundEnabled) startMusic();
+  }
   const winchButtons = document.querySelectorAll(".winch-btn");
   const flipAllBtn = document.getElementById("flipAllBtn");
   const releaseWinchBtn = document.getElementById("releaseWinchBtn");
@@ -400,6 +471,7 @@
     } else {
       activeWinchIndex = idx;
       winches[idx].pulse = 1;
+      playSFX("winch");
       if (state.level === 1 && !tutorial.winchDone) {
         tutorial.winchDone = true;
         updateTutorialUI();
@@ -413,6 +485,7 @@
       w.polarity = w.polarity === "N" ? "S" : "N";
       w.pulse = 1;
     }
+    playSFX("flip");
     syncWinchButtons();
   }
 
@@ -472,6 +545,7 @@
       resetGame();
     }
     state.mode = "running";
+    startMusic();
     hideOverlay();
     updateHUD();
   }
@@ -528,6 +602,7 @@
           state.score += ion.guided ? 20 : 10;
           destinationPulses[ion.pathIdx] = 1;
           scoreEl.textContent = String(state.score);
+          playSFX("ion");
           if (ion.guided && state.level === 1 && !tutorial.ionDone) {
             tutorial.ionDone = true;
             updateTutorialUI();
@@ -538,6 +613,7 @@
             updateMissionUI();
             if (mission.ionsDelivered >= mission.targetIons) {
               mission.completed = true;
+              playSFX("complete");
               const isFinal = state.level >= 4;
               state.mode = "gameover";
               updateHUD();
@@ -669,6 +745,7 @@
           state.lives = Math.max(0, state.lives - 1);
           invulnTimer = 1.5;
           activeWinchIndex = -1;
+          playSFX("hurt");
           // Knockback impulse away from hazard
           const nx = dist > 0.01 ? dx / dist : 1;
           const ny = dist > 0.01 ? dy / dist : 0;
@@ -699,6 +776,7 @@
       const dist = Math.hypot(wx, wy);
       if (dist > MAX_CABLE_DIST) {
         triggerCableSnap(player.x, player.y, w.x, w.y, w.polarity === "N");
+        playSFX("snap");
         activeWinchIndex = -1;
         syncWinchButtons();
       } else if (dist > 44) {
@@ -1744,6 +1822,7 @@
     syncWinchButtons();
   });
 
+  soundBtn.addEventListener("click", toggleSound);
   pauseBtn.addEventListener("click", togglePause);
   resetBtn.addEventListener("click", resetGame);
 
