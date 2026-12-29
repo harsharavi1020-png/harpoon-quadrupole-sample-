@@ -42,9 +42,14 @@
   const player = {
     x: viewW / 2,
     y: viewH * 0.56,
+    vx: 0,
+    vy: 0,
     angle: -Math.PI / 2,
+    tilt: 0,
     radius: 18,
-    speed: 320,
+    accel: 1650,
+    maxSpeed: 360,
+    friction: 6.5,
     trail: [],
   };
 
@@ -220,38 +225,78 @@
       return;
     }
 
-    // Player movement
-    let dx = 0;
-    let dy = 0;
-    if (keys.has("ArrowLeft") || keys.has("KeyA")) dx -= 1;
-    if (keys.has("ArrowRight") || keys.has("KeyD")) dx += 1;
-    if (keys.has("ArrowUp") || keys.has("KeyW")) dy -= 1;
-    if (keys.has("ArrowDown") || keys.has("KeyS")) dy += 1;
+    // Smooth keyboard-controlled movement with acceleration & damping
+    let ix = 0;
+    let iy = 0;
+    if (keys.has("ArrowLeft") || keys.has("KeyA")) ix -= 1;
+    if (keys.has("ArrowRight") || keys.has("KeyD")) ix += 1;
+    if (keys.has("ArrowUp") || keys.has("KeyW")) iy -= 1;
+    if (keys.has("ArrowDown") || keys.has("KeyS")) iy += 1;
 
-    if (dx !== 0 && dy !== 0) {
+    if (ix !== 0 && iy !== 0) {
       const inv = 1 / Math.SQRT2;
-      dx *= inv;
-      dy *= inv;
+      ix *= inv;
+      iy *= inv;
     }
 
-    player.x += dx * player.speed * dt;
-    player.y += dy * player.speed * dt;
+    if (ix !== 0 || iy !== 0) {
+      player.vx += ix * player.accel * dt;
+      player.vy += iy * player.accel * dt;
+    }
+
+    // Apply smooth cloud drag / damping
+    const damping = Math.exp(-player.friction * dt);
+    if (ix === 0) player.vx *= damping;
+    if (iy === 0) player.vy *= damping;
+
+    // Clamp to max speed
+    const speed = Math.hypot(player.vx, player.vy);
+    if (speed > player.maxSpeed) {
+      const scale = player.maxSpeed / speed;
+      player.vx *= scale;
+      player.vy *= scale;
+    }
+
+    // Snap tiny residual drift to zero
+    if (Math.abs(player.vx) < 1) player.vx = 0;
+    if (Math.abs(player.vy) < 1) player.vy = 0;
+
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+
+    // Soft body tilt based on horizontal velocity
+    const targetTilt = (player.vx / player.maxSpeed) * 0.22;
+    player.tilt += (targetTilt - player.tilt) * Math.min(1, dt * 10);
 
     const padX = player.radius + 24;
     const padTop = player.radius + 82;
     const padBottom = player.radius + 64;
-    player.x = Math.max(padX, Math.min(viewW - padX, player.x));
-    player.y = Math.max(padTop, Math.min(viewH - padBottom, player.y));
+    if (player.x < padX) {
+      player.x = padX;
+      player.vx = 0;
+    } else if (player.x > viewW - padX) {
+      player.x = viewW - padX;
+      player.vx = 0;
+    }
+    if (player.y < padTop) {
+      player.y = padTop;
+      player.vy = 0;
+    } else if (player.y > viewH - padBottom) {
+      player.y = viewH - padBottom;
+      player.vy = 0;
+    }
 
     // Aim toward pointer or movement direction
     if (pointer.active) {
       player.angle = Math.atan2(pointer.y - player.y, pointer.x - player.x);
-    } else if (dx !== 0 || dy !== 0) {
-      player.angle = Math.atan2(dy, dx);
+    } else if (ix !== 0 || iy !== 0) {
+      player.angle = Math.atan2(iy, ix);
     }
 
-    // Record soft thruster trail
-    player.trail.push({ x: player.x, y: player.y, life: 0.35 });
+    // Record soft thruster trail when moving
+    if (speed > 20) {
+      player.trail.push({ x: player.x, y: player.y, life: 0.35 });
+    }
     for (let i = player.trail.length - 1; i >= 0; i--) {
       player.trail[i].life -= dt;
       if (player.trail[i].life <= 0) player.trail.splice(i, 1);
@@ -349,6 +394,7 @@
 
     ctx.save();
     ctx.translate(player.x, player.y + bob);
+    ctx.rotate(player.tilt);
 
     // Subtle magical aura around character
     const aura = ctx.createRadialGradient(0, 0, 6, 0, 0, 44);
@@ -714,6 +760,10 @@
 
   window.addEventListener("keyup", (e) => {
     keys.delete(e.code);
+  });
+
+  window.addEventListener("blur", () => {
+    keys.clear();
   });
 
   overlayStartBtn.addEventListener("click", () => {
