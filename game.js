@@ -26,6 +26,42 @@
   const winchButtons = document.querySelectorAll(".winch-btn");
   const flipAllBtn = document.getElementById("flipAllBtn");
   const releaseWinchBtn = document.getElementById("releaseWinchBtn");
+  const tutorialPanelEl = document.getElementById("tutorialPanel");
+  const tutMoveEl = document.getElementById("tutMove");
+  const tutWinchEl = document.getElementById("tutWinch");
+  const tutIonEl = document.getElementById("tutIon");
+  const tutDoneMsgEl = document.getElementById("tutDoneMsg");
+
+  // Tutorial challenge state (active on Phase 1)
+  const tutorial = {
+    movedDist: 0,
+    moveDone: false,
+    winchDone: false,
+    ionDone: false,
+    bonusAwarded: false,
+  };
+
+  function updateTutorialUI() {
+    const show = state.mode === "running" && state.level === 1;
+    tutorialPanelEl.classList.toggle("hidden", !show);
+
+    const setItem = (el, done) => {
+      el.classList.toggle("done", done);
+      const check = el.querySelector(".tut-check");
+      if (check) check.textContent = done ? "✓" : "○";
+    };
+    setItem(tutMoveEl, tutorial.moveDone);
+    setItem(tutWinchEl, tutorial.winchDone);
+    setItem(tutIonEl, tutorial.ionDone);
+
+    const allDone = tutorial.moveDone && tutorial.winchDone && tutorial.ionDone;
+    tutDoneMsgEl.classList.toggle("hidden", !allDone);
+    if (allDone && !tutorial.bonusAwarded) {
+      tutorial.bonusAwarded = true;
+      state.score += 100;
+      scoreEl.textContent = String(state.score);
+    }
+  }
 
   let viewW = window.innerWidth;
   let viewH = window.innerHeight;
@@ -263,6 +299,7 @@
     pauseIcon.textContent = state.mode === "paused" ? "▶" : "II";
     renderLives();
     syncWinchButtons();
+    updateTutorialUI();
   }
 
   function syncWinchButtons() {
@@ -287,6 +324,10 @@
     } else {
       activeWinchIndex = idx;
       winches[idx].pulse = 1;
+      if (state.level === 1 && !tutorial.winchDone) {
+        tutorial.winchDone = true;
+        updateTutorialUI();
+      }
     }
     syncWinchButtons();
   }
@@ -328,6 +369,12 @@
     player.trail.length = 0;
     playerHistory.length = 0;
     shadowState = null;
+
+    tutorial.movedDist = 0;
+    tutorial.moveDone = false;
+    tutorial.winchDone = false;
+    tutorial.ionDone = false;
+    tutorial.bonusAwarded = false;
 
     updateHUD();
     showOverlay(
@@ -399,6 +446,10 @@
           state.score += ion.guided ? 20 : 10;
           destinationPulses[ion.pathIdx] = 1;
           scoreEl.textContent = String(state.score);
+          if (ion.guided && state.level === 1 && !tutorial.ionDone) {
+            tutorial.ionDone = true;
+            updateTutorialUI();
+          }
         }
       }
     }
@@ -532,6 +583,14 @@
 
     player.x += player.vx * dt;
     player.y += player.vy * dt;
+
+    if (state.level === 1 && !tutorial.moveDone) {
+      tutorial.movedDist += Math.hypot(player.vx * dt, player.vy * dt);
+      if (tutorial.movedDist >= 120) {
+        tutorial.moveDone = true;
+        updateTutorialUI();
+      }
+    }
 
     // Soft body tilt based on horizontal velocity
     const targetTilt = (player.vx / player.maxSpeed) * 0.22;

@@ -201,6 +201,71 @@ body {
   cursor: not-allowed;
 }
 
+/* Floating Tutorial Checklist */
+.tutorial-panel {
+  position: absolute;
+  top: 84px;
+  left: 16px;
+  z-index: 9;
+  width: 255px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+.tutorial-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--teal);
+  margin-bottom: 8px;
+}
+
+.tutorial-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tut-item {
+  font-size: 0.8rem;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  transition: color 0.2s ease, opacity 0.2s ease;
+}
+
+.tut-item.done {
+  color: var(--teal);
+  opacity: 0.85;
+  text-decoration: line-through;
+}
+
+.tut-check {
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.tut-item.done .tut-check {
+  color: var(--teal);
+}
+
+.tut-done {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(45, 212, 191, 0.25);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #5eead4;
+}
+
 /* Center Overlay Card */
 .overlay {
   position: absolute;
