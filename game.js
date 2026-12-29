@@ -1255,6 +1255,15 @@
     ctx.restore();
   }
 
+  // Twinkling background starfield in the upper twilight sky
+  const stars = Array.from({ length: 64 }, () => ({
+    x: Math.random(),
+    y: Math.random() * 0.62,
+    r: 0.7 + Math.random() * 1.6,
+    phase: Math.random() * Math.PI * 2,
+    speed: 1.2 + Math.random() * 2.4,
+  }));
+
   function drawSkyGradient() {
     const grad = ctx.createLinearGradient(0, 0, 0, viewH);
     grad.addColorStop(0, "#091330");
@@ -1264,6 +1273,35 @@
     grad.addColorStop(1, "#f2c39a");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, viewW, viewH);
+
+    // Subtle shimmering aurora ribbon in the upper sky
+    ctx.save();
+    const auroraGrad = ctx.createLinearGradient(0, 0, viewW, viewH * 0.35);
+    auroraGrad.addColorStop(0, "rgba(45, 212, 191, 0)");
+    auroraGrad.addColorStop(0.35, "rgba(56, 189, 248, 0.12)");
+    auroraGrad.addColorStop(0.65, "rgba(167, 139, 250, 0.1)");
+    auroraGrad.addColorStop(1, "rgba(45, 212, 191, 0)");
+    ctx.fillStyle = auroraGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, viewH * 0.14);
+    for (let x = 0; x <= viewW; x += 60) {
+      const y = viewH * 0.16 + Math.sin(x * 0.006 + state.time * 0.55) * 26;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(viewW, viewH * 0.36);
+    ctx.lineTo(0, viewH * 0.3);
+    ctx.closePath();
+    ctx.fill();
+
+    // Twinkling stars
+    for (const st of stars) {
+      const a = 0.35 + 0.55 * Math.sin(state.time * st.speed + st.phase);
+      ctx.fillStyle = `rgba(224, 242, 254, ${a})`;
+      ctx.beginPath();
+      ctx.arc(st.x * viewW, st.y * viewH, st.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawCloudPuff(x, y, s, color) {
