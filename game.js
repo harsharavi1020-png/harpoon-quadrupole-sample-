@@ -90,6 +90,19 @@
     bobPhase: 0,
   };
 
+  // Floating cloud-dock platforms (built dynamically for viewport size)
+  let platforms = [];
+
+  function buildPlatforms() {
+    platforms = [
+      { x: viewW * 0.14, baseY: viewH * 0.66, y: viewH * 0.66, w: Math.min(180, viewW * 0.2), h: 18, bobPhase: 0.2, bobAmp: 5 },
+      { x: viewW * 0.42, baseY: viewH * 0.5, y: viewH * 0.5, w: Math.min(200, viewW * 0.22), h: 18, bobPhase: 1.8, bobAmp: 6 },
+      { x: viewW * 0.68, baseY: viewH * 0.62, y: viewH * 0.62, w: Math.min(185, viewW * 0.2), h: 18, bobPhase: 3.1, bobAmp: 5 },
+      { x: viewW * 0.24, baseY: viewH * 0.34, y: viewH * 0.34, w: Math.min(155, viewW * 0.17), h: 16, bobPhase: 4.4, bobAmp: 4 },
+      { x: viewW * 0.62, baseY: viewH * 0.32, y: viewH * 0.32, w: Math.min(155, viewW * 0.17), h: 16, bobPhase: 5.5, bobAmp: 4 },
+    ];
+  }
+
   function resizeCanvas() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     viewW = window.innerWidth;
@@ -97,6 +110,8 @@
     canvas.width = Math.floor(viewW * dpr);
     canvas.height = Math.floor(viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    buildPlatforms();
 
     // Keep player inside new viewport
     player.x = Math.max(player.radius + 24, Math.min(viewW - player.radius - 24, player.x));
@@ -219,6 +234,11 @@
       skyWhale.y = viewH * (0.2 + Math.random() * 0.22);
     }
 
+    // Gentle vertical bob for floating platforms
+    for (const plat of platforms) {
+      plat.y = plat.baseY + Math.sin(state.time * 1.15 + plat.bobPhase) * plat.bobAmp;
+    }
+
     if (state.mode !== "running") {
       // Gentle idle hover motion
       player.angle = -Math.PI / 2 + Math.sin(state.time * 0.9) * 0.12;
@@ -284,6 +304,37 @@
     } else if (player.y > viewH - padBottom) {
       player.y = viewH - padBottom;
       player.vy = 0;
+    }
+
+    // Circle-vs-AABB collision detection with floating platforms
+    for (const plat of platforms) {
+      const nearestX = Math.max(plat.x, Math.min(player.x, plat.x + plat.w));
+      const nearestY = Math.max(plat.y, Math.min(player.y, plat.y + plat.h));
+      const dx = player.x - nearestX;
+      const dy = player.y - nearestY;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq < player.radius * player.radius) {
+        const dist = Math.sqrt(distSq);
+        if (dist > 0.0001) {
+          const overlap = player.radius - dist;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          player.x += nx * overlap;
+          player.y += ny * overlap;
+
+          // Remove velocity component pushing into the platform
+          const velDot = player.vx * nx + player.vy * ny;
+          if (velDot < 0) {
+            player.vx -= velDot * nx;
+            player.vy -= velDot * ny;
+          }
+        } else {
+          // Center is inside the box; push upward cleanly
+          player.y = plat.y - player.radius;
+          if (player.vy > 0) player.vy = 0;
+        }
+      }
     }
 
     // Aim toward pointer or movement direction
@@ -705,6 +756,44 @@
     ctx.restore();
   }
 
+  function drawFloatingPlatforms() {
+    for (const plat of platforms) {
+      ctx.save();
+
+      // Soft cloud cushion beneath each platform
+      ctx.fillStyle = "rgba(240, 249, 255, 0.52)";
+      ctx.beginPath();
+      ctx.arc(plat.x + plat.w * 0.22, plat.y + plat.h + 2, 16, 0, Math.PI * 2);
+      ctx.arc(plat.x + plat.w * 0.5, plat.y + plat.h + 4, 20, 0, Math.PI * 2);
+      ctx.arc(plat.x + plat.w * 0.78, plat.y + plat.h + 2, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wooden deck body
+      const woodGrad = ctx.createLinearGradient(0, plat.y, 0, plat.y + plat.h);
+      woodGrad.addColorStop(0, "#8d5f46");
+      woodGrad.addColorStop(1, "#4e3123");
+      ctx.fillStyle = woodGrad;
+      ctx.beginPath();
+      ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 6);
+      ctx.fill();
+
+      // Brass end caps
+      ctx.fillStyle = "#d4a373";
+      ctx.fillRect(plat.x + 2, plat.y + 3, 6, plat.h - 6);
+      ctx.fillRect(plat.x + plat.w - 8, plat.y + 3, 6, plat.h - 6);
+
+      // Glowing teal edge line along the top surface
+      ctx.strokeStyle = "rgba(94, 234, 212, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(plat.x + 8, plat.y + 1);
+      ctx.lineTo(plat.x + plat.w - 8, plat.y + 1);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
   function render() {
     ctx.clearRect(0, 0, viewW, viewH);
     drawSkyGradient();
@@ -712,6 +801,7 @@
     drawSkyWhale();
     drawQuadrupoleBackdrop();
     drawCloudDock();
+    drawFloatingPlatforms();
     drawParticles();
     drawPlayer();
   }
