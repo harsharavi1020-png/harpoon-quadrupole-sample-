@@ -334,52 +334,133 @@
   }
 
   function drawPlayer() {
-    // Trail
+    // Soft thruster / cloud-mist trail
     for (const t of player.trail) {
       const a = Math.max(0, t.life / 0.35);
-      ctx.fillStyle = `rgba(56, 189, 248, ${a * 0.32})`;
+      ctx.fillStyle = `rgba(125, 211, 252, ${a * 0.28})`;
       ctx.beginPath();
-      ctx.arc(t.x, t.y, player.radius * a * 0.7, 0, Math.PI * 2);
+      ctx.arc(t.x, t.y + 8, 10 * a, 0, Math.PI * 2);
       ctx.fill();
     }
 
+    const bob = Math.sin(state.time * 3.2) * 3;
+    const facingLeft = Math.cos(player.angle) < 0;
+    const scarfWave = Math.sin(state.time * 6.5) * 6;
+
     ctx.save();
-    ctx.translate(player.x, player.y);
-    ctx.rotate(player.angle);
+    ctx.translate(player.x, player.y + bob);
 
-    // Outer glow ring
-    const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, player.radius * 2.2);
-    glow.addColorStop(0, "rgba(56, 189, 248, 0.35)");
-    glow.addColorStop(1, "rgba(56, 189, 248, 0)");
-    ctx.fillStyle = glow;
+    // Subtle magical aura around character
+    const aura = ctx.createRadialGradient(0, 0, 6, 0, 0, 44);
+    aura.addColorStop(0, "rgba(56, 189, 248, 0.28)");
+    aura.addColorStop(1, "rgba(56, 189, 248, 0)");
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, 0, player.radius * 2.2, 0, Math.PI * 2);
+    ctx.arc(0, 0, 44, 0, Math.PI * 2);
     ctx.fill();
 
-    // Sleek harpoon craft triangle
+    // Flowing sky-scarf behind the character
+    const scarfDir = facingLeft ? 1 : -1;
+    ctx.fillStyle = "#fb7185";
     ctx.beginPath();
-    ctx.moveTo(player.radius + 6, 0);
-    ctx.lineTo(-player.radius * 0.85, -player.radius * 0.72);
-    ctx.lineTo(-player.radius * 0.45, 0);
-    ctx.lineTo(-player.radius * 0.85, player.radius * 0.72);
+    ctx.moveTo(scarfDir * 4, -4);
+    ctx.quadraticCurveTo(scarfDir * 18, -6 + scarfWave * 0.6, scarfDir * 30, 2 + scarfWave);
+    ctx.quadraticCurveTo(scarfDir * 18, 8 + scarfWave * 0.5, scarfDir * 4, 4);
     ctx.closePath();
-
-    const hull = ctx.createLinearGradient(-16, 0, 24, 0);
-    hull.addColorStop(0, "#0284c7");
-    hull.addColorStop(0.55, "#38bdf8");
-    hull.addColorStop(1, "#e0f2fe");
-    ctx.fillStyle = hull;
     ctx.fill();
-    ctx.strokeStyle = "#bae6fd";
+
+    // Quadrupole jetpack / thruster tank on back
+    const packX = scarfDir * 11;
+    ctx.fillStyle = "#334155";
+    ctx.strokeStyle = "#d4a373";
     ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(packX - 5, -6, 10, 18, 4);
+    ctx.fill();
     ctx.stroke();
 
-    // Core cockpit
-    ctx.fillStyle = "#2dd4bf";
+    // Backpack thruster glow
+    ctx.fillStyle = "rgba(94, 234, 212, 0.85)";
     ctx.beginPath();
-    ctx.arc(2, 0, 4, 0, Math.PI * 2);
+    ctx.arc(packX, 13, 3.5 + Math.sin(state.time * 16) * 1.2, 0, Math.PI * 2);
     ctx.fill();
 
+    // Boots
+    ctx.fillStyle = "#472c21";
+    ctx.beginPath();
+    ctx.ellipse(-5, 18, 5, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(5, 18, 5, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Torso / cloud-diver coat
+    const coatGrad = ctx.createLinearGradient(0, -4, 0, 16);
+    coatGrad.addColorStop(0, "#0ea5e9");
+    coatGrad.addColorStop(1, "#0f3d5e");
+    ctx.fillStyle = coatGrad;
+    ctx.beginPath();
+    ctx.roundRect(-10, -2, 20, 19, 7);
+    ctx.fill();
+
+    // Brass belt
+    ctx.fillStyle = "#d4a373";
+    ctx.fillRect(-10, 9, 20, 3);
+
+    // Helmet / head
+    ctx.fillStyle = "#e2f1ff";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, -10, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing aviator visor facing aim direction
+    const visorX = facingLeft ? -4 : 4;
+    const visorGrad = ctx.createLinearGradient(visorX - 5, -13, visorX + 5, -7);
+    visorGrad.addColorStop(0, "#0c4a6e");
+    visorGrad.addColorStop(0.6, "#2dd4bf");
+    visorGrad.addColorStop(1, "#e0f2fe");
+    ctx.fillStyle = visorGrad;
+    ctx.beginPath();
+    ctx.roundRect(visorX - 5.5, -14, 11, 7.5, 3.5);
+    ctx.fill();
+
+    // Magnetic Harpoon Launcher (rotates toward aim angle)
+    ctx.save();
+    ctx.translate(0, 4);
+    ctx.rotate(player.angle);
+
+    // Launcher barrel
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(2, -3.5, 22, 7);
+    ctx.fillStyle = "#d4a373";
+    ctx.fillRect(10, -4.5, 4, 9);
+    ctx.fillRect(17, -4.5, 3, 9);
+
+    // Energy coil glow
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.9)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(12, -5.5);
+    ctx.lineTo(12, 5.5);
+    ctx.stroke();
+
+    // Glowing harpoon spear tip
+    ctx.fillStyle = "#e0f2fe";
+    ctx.beginPath();
+    ctx.moveTo(35, 0);
+    ctx.lineTo(24, -5.5);
+    ctx.lineTo(26, 0);
+    ctx.lineTo(24, 5.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(253, 224, 71, 0.85)";
+    ctx.beginPath();
+    ctx.arc(34, 0, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
     ctx.restore();
   }
 
