@@ -47,16 +47,34 @@
 
   const keys = new Set();
 
-  // Ambient drifting field particles
-  const particles = Array.from({ length: 42 }, () => ({
+  // Ambient drifting stardust & sky motes
+  const particles = Array.from({ length: 48 }, () => ({
     x: Math.random() * viewW,
     y: Math.random() * viewH,
-    r: 1 + Math.random() * 2.2,
-    vx: (Math.random() - 0.5) * 18,
-    vy: (Math.random() - 0.5) * 18,
-    hue: Math.random() > 0.35 ? 198 : 168,
-    alpha: 0.25 + Math.random() * 0.5,
+    r: 1 + Math.random() * 2.4,
+    vx: 6 + Math.random() * 14,
+    vy: -4 + (Math.random() - 0.5) * 10,
+    hue: Math.random() > 0.45 ? 45 : 192,
+    alpha: 0.3 + Math.random() * 0.55,
   }));
+
+  // Soft parallax cloud banks
+  const clouds = Array.from({ length: 9 }, (_, i) => ({
+    x: (viewW / 8) * i + Math.random() * 90,
+    y: viewH * (0.14 + Math.random() * 0.52),
+    scale: 0.65 + Math.random() * 0.9,
+    speed: 6 + Math.random() * 14,
+    alpha: 0.16 + Math.random() * 0.18,
+  }));
+
+  // Graceful gliding sky whale
+  const skyWhale = {
+    x: viewW * 0.25,
+    y: viewH * 0.28,
+    scale: 1,
+    speed: 26,
+    bobPhase: 0,
+  };
 
   function resizeCanvas() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -161,6 +179,23 @@
       if (p.x > viewW + 10) p.x = -10;
       if (p.y < -10) p.y = viewH + 10;
       if (p.y > viewH + 10) p.y = -10;
+    }
+
+    // Drift parallax clouds
+    for (const c of clouds) {
+      c.x += c.speed * dt;
+      if (c.x - 160 * c.scale > viewW) {
+        c.x = -160 * c.scale;
+        c.y = viewH * (0.14 + Math.random() * 0.52);
+      }
+    }
+
+    // Glide sky whale across the sky
+    skyWhale.x += skyWhale.speed * dt;
+    skyWhale.bobPhase += dt * 1.1;
+    if (skyWhale.x - 210 > viewW) {
+      skyWhale.x = -220;
+      skyWhale.y = viewH * (0.2 + Math.random() * 0.22);
     }
 
     if (state.mode !== "running") {
@@ -332,9 +367,208 @@
     ctx.restore();
   }
 
+  function drawSkyGradient() {
+    const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+    grad.addColorStop(0, "#091330");
+    grad.addColorStop(0.38, "#193065");
+    grad.addColorStop(0.7, "#3b568e");
+    grad.addColorStop(0.9, "#c98f84");
+    grad.addColorStop(1, "#f2c39a");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, viewW, viewH);
+  }
+
+  function drawCloudPuff(x, y, s, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x - 42 * s, y + 6 * s, 26 * s, 0, Math.PI * 2);
+    ctx.arc(x - 14 * s, y - 10 * s, 34 * s, 0, Math.PI * 2);
+    ctx.arc(x + 22 * s, y - 6 * s, 30 * s, 0, Math.PI * 2);
+    ctx.arc(x + 48 * s, y + 8 * s, 22 * s, 0, Math.PI * 2);
+    ctx.arc(x, y + 12 * s, 28 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawClouds() {
+    for (const c of clouds) {
+      drawCloudPuff(c.x, c.y, c.scale, `rgba(226, 240, 255, ${c.alpha})`);
+    }
+  }
+
+  function drawSkyWhale() {
+    const x = skyWhale.x;
+    const y = skyWhale.y + Math.sin(skyWhale.bobPhase) * 14;
+    const tailWag = Math.sin(state.time * 2.1) * 12;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(skyWhale.scale, skyWhale.scale);
+
+    // Ethereal aura behind whale
+    const aura = ctx.createRadialGradient(0, 0, 12, 0, 0, 150);
+    aura.addColorStop(0, "rgba(125, 211, 252, 0.24)");
+    aura.addColorStop(0.6, "rgba(45, 212, 191, 0.08)");
+    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 155, 76, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Whale body
+    const bodyGrad = ctx.createLinearGradient(-110, -45, 95, 35);
+    bodyGrad.addColorStop(0, "rgba(96, 165, 250, 0.72)");
+    bodyGrad.addColorStop(0.5, "rgba(56, 189, 248, 0.85)");
+    bodyGrad.addColorStop(1, "rgba(224, 242, 254, 0.92)");
+    ctx.fillStyle = bodyGrad;
+
+    ctx.beginPath();
+    ctx.moveTo(96, 4);
+    ctx.bezierCurveTo(88, -36, 24, -46, -42, -28);
+    ctx.bezierCurveTo(-84, -16, -110, -6, -138, -2 + tailWag * 0.4);
+    ctx.lineTo(-142, 10 + tailWag * 0.4);
+    ctx.bezierCurveTo(-108, 12, -78, 22, -30, 30);
+    ctx.bezierCurveTo(32, 40, 88, 28, 96, 4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tail fluke
+    ctx.beginPath();
+    ctx.moveTo(-134, 2 + tailWag * 0.4);
+    ctx.quadraticCurveTo(-168, -24 + tailWag, -182, -16 + tailWag);
+    ctx.quadraticCurveTo(-158, 4 + tailWag * 0.5, -180, 26 + tailWag);
+    ctx.quadraticCurveTo(-160, 24 + tailWag * 0.6, -134, 8 + tailWag * 0.4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Pectoral fin
+    const finSwing = Math.sin(state.time * 1.6) * 4;
+    ctx.fillStyle = "rgba(186, 230, 253, 0.82)";
+    ctx.beginPath();
+    ctx.moveTo(14, 18);
+    ctx.quadraticCurveTo(-6, 54 + finSwing, -34, 52 + finSwing);
+    ctx.quadraticCurveTo(-20, 32, -8, 16);
+    ctx.closePath();
+    ctx.fill();
+
+    // Soft underbelly highlight
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-12, 26);
+    ctx.quadraticCurveTo(38, 32, 82, 14);
+    ctx.stroke();
+
+    // Glowing constellation spots
+    const spots = [
+      { x: -32, y: -12, r: 2.6 },
+      { x: -8, y: -18, r: 3.1 },
+      { x: 22, y: -14, r: 2.4 },
+      { x: 46, y: -8, r: 2.2 },
+      { x: -60, y: -6, r: 2.0 },
+    ];
+    ctx.fillStyle = "#fef08a";
+    for (const s of spots) {
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Gentle eye
+    ctx.fillStyle = "#0c4a6e";
+    ctx.beginPath();
+    ctx.arc(68, 2, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawCloudDock() {
+    const dockY = viewH - 96;
+    const dockX = Math.max(40, viewW * 0.08);
+    const dockW = Math.min(340, viewW * 0.36);
+
+    // Bottom cloud sea along the horizon
+    for (let x = -40; x < viewW + 120; x += 110) {
+      const bob = Math.sin(state.time * 0.5 + x * 0.01) * 4;
+      drawCloudPuff(x, viewH - 22 + bob, 1.35, "rgba(255, 240, 232, 0.38)");
+    }
+
+    // Supportive cloud cushion under the dock
+    drawCloudPuff(dockX + dockW * 0.25, dockY + 34, 1.1, "rgba(255, 248, 242, 0.72)");
+    drawCloudPuff(dockX + dockW * 0.72, dockY + 38, 1.0, "rgba(230, 244, 255, 0.68)");
+
+    // Dock wooden pier planks
+    ctx.save();
+    ctx.fillStyle = "#5c3b2c";
+    ctx.fillRect(dockX, dockY, dockW, 16);
+    ctx.fillStyle = "#7c523c";
+    ctx.fillRect(dockX, dockY - 4, dockW, 7);
+
+    // Plank seams
+    ctx.strokeStyle = "rgba(40, 22, 14, 0.45)";
+    ctx.lineWidth = 1.5;
+    for (let px = dockX + 24; px < dockX + dockW; px += 24) {
+      ctx.beginPath();
+      ctx.moveTo(px, dockY - 4);
+      ctx.lineTo(px, dockY + 16);
+      ctx.stroke();
+    }
+
+    // Mooring bollards & glowing sky lanterns
+    const posts = [dockX + 24, dockX + dockW * 0.52, dockX + dockW - 22];
+    for (let i = 0; i < posts.length; i++) {
+      const px = posts[i];
+      ctx.fillStyle = "#472c21";
+      ctx.fillRect(px - 5, dockY - 38, 10, 40);
+      ctx.fillStyle = "#d4a373";
+      ctx.fillRect(px - 7, dockY - 41, 14, 5);
+
+      // Hanging lantern glow
+      const sway = Math.sin(state.time * 1.9 + i * 1.4) * 3;
+      const lx = px + 14 + sway;
+      const ly = dockY - 26;
+
+      ctx.strokeStyle = "rgba(255, 237, 213, 0.65)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(px + 2, dockY - 38);
+      ctx.lineTo(px + 14, dockY - 38);
+      ctx.lineTo(lx, ly - 5);
+      ctx.stroke();
+
+      const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 30);
+      lg.addColorStop(0, "rgba(253, 224, 71, 0.8)");
+      lg.addColorStop(0.5, "rgba(251, 191, 36, 0.28)");
+      lg.addColorStop(1, "rgba(251, 191, 36, 0)");
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 30, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle magical mooring ring above the dock
+    const ringX = dockX + dockW * 0.5;
+    const ringY = dockY - 12;
+    ctx.strokeStyle = `rgba(94, 234, 212, ${0.22 + Math.sin(state.time * 2) * 0.08})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(ringX, ringY, dockW * 0.42, 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, viewW, viewH);
+    drawSkyGradient();
+    drawClouds();
+    drawSkyWhale();
     drawQuadrupoleBackdrop();
+    drawCloudDock();
     drawParticles();
     drawPlayer();
   }
