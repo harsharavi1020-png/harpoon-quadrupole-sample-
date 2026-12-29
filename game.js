@@ -110,9 +110,12 @@
     pathIdx: i % 3,
     t: Math.random(),
     speed: 0.08 + Math.random() * 0.09,
+    baseSpeed: 0.08 + Math.random() * 0.09,
+    guided: false,
     r: 2.2 + Math.random() * 2.2,
     hue: i % 3 === 0 ? 192 : i % 3 === 1 ? 168 : 46,
   }));
+  const destinationPulses = [0, 0, 0];
 
   function buildIonPathways() {
     ionPathways = [
@@ -329,10 +332,35 @@
       if (p.y > viewH + 10) p.y = -10;
     }
 
-    // Drift ion particles along winding pathways
+    // Decay destination gate arrival pulses
+    for (let i = 0; i < destinationPulses.length; i++) {
+      destinationPulses[i] = Math.max(0, destinationPulses[i] - dt * 2.4);
+    }
+
+    // Drift & guide ion particles along winding pathways toward destinations
     for (const ion of ionStreamParticles) {
-      ion.t += ion.speed * dt;
-      if (ion.t > 1) ion.t -= 1;
+      const path = ionPathways[ion.pathIdx];
+      let boost = 1;
+      ion.guided = false;
+
+      if (state.mode === "running" && path) {
+        const pos = cubicBezierPoint(path, ion.t);
+        const distToPlayer = Math.hypot(pos.x - player.x, pos.y - player.y);
+        if (distToPlayer < player.radius + 95) {
+          ion.guided = true;
+          boost = 2.6;
+        }
+      }
+
+      ion.t += ion.baseSpeed * boost * dt;
+      if (ion.t >= 1) {
+        ion.t -= 1;
+        if (state.mode === "running") {
+          state.score += ion.guided ? 20 : 10;
+          destinationPulses[ion.pathIdx] = 1;
+          scoreEl.textContent = String(state.score);
+        }
+      }
     }
 
     // Drift parallax clouds
@@ -1054,6 +1082,22 @@
       ctx.bezierCurveTo(path.p1.x, path.p1.y, path.p2.x, path.p2.y, path.p3.x, path.p3.y);
       ctx.stroke();
       ctx.setLineDash([]);
+      // Glowing destination collector gate near right end of each pathway
+      const dest = cubicBezierPoint(path, 0.94);
+      const pulse = destinationPulses[ionPathways.indexOf(path)] || 0;
+      const gateR = 16 + pulse * 10;
+      const gateColor = path.color.replace(/0\.\d+\)/, `${0.55 + pulse * 0.4})`);
+
+      ctx.strokeStyle = gateColor;
+      ctx.lineWidth = 2.5 + pulse * 2;
+      ctx.beginPath();
+      ctx.arc(dest.x, dest.y, gateR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = path.color.replace(/0\.\d+\)/, `${0.16 + pulse * 0.35})`);
+      ctx.beginPath();
+      ctx.arc(dest.x, dest.y, gateR * 0.72, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // Glowing ion particles gliding along the pathways
@@ -1061,7 +1105,17 @@
       const path = ionPathways[ion.pathIdx];
       if (!path) continue;
       const pos = cubicBezierPoint(path, ion.t);
-      const glowR = ion.r * 4.2;
+      const glowR = ion.r * (ion.guided ? 5.6 : 4.2);
+
+      // Subtle guide tether from player to guided ions
+      if (ion.guided && state.mode === "running") {
+        ctx.strokeStyle = `hsla(${ion.hue}, 100%, 82%, 0.32)`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(player.x, player.y);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+      }
 
       const g = ctx.createRadialGradient(pos.x, pos.y, 0.5, pos.x, pos.y, glowR);
       g.addColorStop(0, `hsla(${ion.hue}, 100%, 90%, 0.9)`);
